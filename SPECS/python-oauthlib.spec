@@ -2,7 +2,7 @@
 
 Name:               python-oauthlib
 Version:            3.1.1
-Release:            2%{?dist}
+Release:            5%{?dist}
 Summary:            An implementation of the OAuth request-signing logic
 
 License:            BSD
@@ -10,6 +10,9 @@ URL:                https://github.com/oauthlib/oauthlib
 
 Source0:            https://github.com/oauthlib/oauthlib/archive/v%{version}/%{modname}-%{version}.tar.gz
 Patch0001:          0001-Rip-out-RSA-SHA1.patch
+Patch0002:          0002-Rip-out-the-rest-of-RSA.patch
+Patch0003:          0003-IPV6-regex-redirect_uri.patch
+Patch0004:          0004-IPV6-parsing-signature.patch
 
 BuildArch:          noarch
 
@@ -31,7 +34,6 @@ BuildRequires:      python3-devel
 BuildRequires:      python3-setuptools
 
 BuildRequires:      python3-pytest
-BuildRequires:      python3-blinker
 BuildRequires:      python3-cryptography >= 1.4.0
 
 %description -n python3-oauthlib
@@ -43,8 +45,7 @@ library, write a thin veneer on top of OAuthLib and get OAuth support for
 very little effort.
 
 %prep
-%setup -q -n %{modname}-%{version}
-%patch0001 -p1
+%autosetup -n %{modname}-%{version} -p1
 
 # python-unittest2 is now provided by "python" package and python-unittest is retired
 #  adapt setup.py to reflect this fact downstream
@@ -61,7 +62,12 @@ rm -rf %{modname}.egg-info
 
 %check
 echo 'import pytest; __getattr__ = lambda _: pytest.skip("this test needs jwt")' > jwt.py
-%pytest -rs --ignore tests/oauth2/rfc6749/clients/test_service_application.py
+%pytest -rs --ignore tests/oauth2/rfc6749/clients/test_service_application.py \
+            --ignore tests/oauth2/rfc6749/clients/test_web_application.py \
+            --ignore tests/oauth2/rfc6749/clients/test_mobile_application.py \
+            --ignore tests/oauth2/rfc6749/clients/test_legacy_application.py \
+            --ignore tests/oauth2/rfc6749/clients/test_backend_application.py \
+            --ignore tests/oauth2/rfc6749/test_parameters.py
 rm jwt.py
 
 %files -n python3-oauthlib
@@ -71,6 +77,18 @@ rm jwt.py
 %{python3_sitelib}/%{modname}-%{version}-*
 
 %changelog
+* Thu Nov 10 2022 TomasHalman <thalman@redhat.com> - 3.1.1-5
+- RFC5849 oauth1 signature base_string_uri doesn't parse IPv6 addresses
+  Resolves: rhbz#2133805
+
+* Mon Oct 24 2022 TomasHalman <thalman@redhat.com> - 3.1.1-4
+- Resolves: rhbz#2133805 - fix for CVE-2022-36087
+
+* Tue Aug 9 2022 TomasHalman <thalman@redhat.com> - 3.1.1-3
+- Remove RSA support
+- Remove build dependency on blinker
+  Resolves: rhbz#1984046 - python-oauthlib depends on jwt for RSA
+
 * Tue Aug 10 2021 Mohan Boddu <mboddu@redhat.com> - 3.1.1-2
 - Rebuilt for IMA sigs, glibc 2.34, aarch64 flags
   Related: rhbz#1991688
